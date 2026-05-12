@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SubscribeX — Login</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #eef0fb, #e8eaf7, #f3f4fd);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .login-wrapper {
+            display: flex;
+            width: 900px;
+            min-height: 540px;
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 20px 60px rgba(100,90,200,0.18);
+        }
+
+        /* Left branding panel */
+        .branding {
+            flex: 1;
+            background: linear-gradient(160deg, #6c63ff, #3f3d9e);
+            padding: 50px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            color: white;
+        }
+        .branding .logo { font-size: 36px; font-weight: 800; margin-bottom: 16px; }
+        .branding .logo span { color: #a8a4ff; }
+        .branding p { font-size: 15px; color: rgba(255,255,255,0.75); line-height: 1.7; margin-bottom: 36px; }
+        .feature-list { list-style: none; }
+        .feature-list li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: rgba(255,255,255,0.85); margin-bottom: 12px; }
+        .feature-list li::before { content: "✓"; background: rgba(255,255,255,0.2); border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; font-size: 12px; flex-shrink: 0; }
+
+        /* Right form panel */
+        .form-panel {
+            flex: 1;
+            background: #ffffff;
+            padding: 50px 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+        .form-panel h2 { font-size: 26px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+        .form-panel .subtitle { font-size: 14px; color: #64748b; margin-bottom: 28px; }
+
+        /* Role toggle */
+        .role-toggle { display: flex; background: rgba(0,0,0,0.06); border-radius: 10px; padding: 4px; margin-bottom: 24px; }
+        .role-btn {
+            flex: 1; padding: 9px; border: none; border-radius: 8px;
+            background: transparent; color: #64748b;
+            font-size: 14px; font-weight: 600; cursor: pointer;
+            transition: all 0.25s; font-family: 'Inter', sans-serif;
+        }
+        .role-btn.active { background: #6c63ff; color: white; }
+
+        label { font-size: 13px; color: #4a5568; margin-bottom: 6px; display: block; }
+
+        input[type="text"], input[type="password"], input[type="email"] {
+            width: 100%;
+            padding: 12px 16px;
+            background: #f8faff;
+            border: 1px solid #e2e8f0;
+            border-radius: 10px;
+            color: #1e293b;
+            font-size: 14px;
+            margin-bottom: 16px;
+            outline: none;
+            transition: border-color 0.25s;
+            font-family: 'Inter', sans-serif;
+        }
+        input:focus { border-color: #6c63ff; background: rgba(108,99,255,0.08); }
+
+        .login-btn {
+            width: 100%; padding: 13px;
+            background: linear-gradient(135deg, #6c63ff, #4f46e5);
+            border: none; border-radius: 10px;
+            color: white; font-size: 15px; font-weight: 600;
+            cursor: pointer; transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 4px;
+            font-family: 'Inter', sans-serif;
+        }
+        .login-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,99,255,0.5); }
+
+        .error-box {
+            background: rgba(231,76,60,0.15);
+            border: 1px solid rgba(231,76,60,0.4);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: #e74c3c;
+            margin-bottom: 16px;
+            animation: shake 0.35s ease;
+        }
+        @keyframes shake {
+            0%,100% { transform: translateX(0); }
+            25%      { transform: translateX(-6px); }
+            75%      { transform: translateX(6px); }
+        }
+
+        .hint { font-size: 12px; color: #94a3b8; text-align: center; margin-top: 20px; }
+        .hint a { color: #6c63ff; text-decoration: none; }
+
+        /* Admin note shown when role = admin */
+        #adminNote {
+            background: rgba(124,111,239,0.12);
+            border: 1px solid rgba(124,111,239,0.3);
+            border-radius: 10px;
+            padding: 10px 14px;
+            font-size: 13px;
+            color: #4a5568;
+            margin-bottom: 14px;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="login-wrapper">
+
+    <!-- Left Branding -->
+    <div class="branding">
+        <div class="logo">Subscribe<span>X</span></div>
+        <p>The complete subscription billing management platform. Manage plans, subscribers &amp; revenue — all in one place.</p>
+        <ul class="feature-list">
+            <li>BCrypt-secured user passwords</li>
+            <li>Subscriber self-service portal</li>
+            <li>Monthly revenue analytics</li>
+            <li>Plan &amp; payment management</li>
+        </ul>
+    </div>
+
+    <!-- Right Form -->
+    <div class="form-panel">
+        <h2>Welcome back 👋</h2>
+        <p class="subtitle">Sign in to your account to continue</p>
+
+        <!-- Error from server -->
+        <div class="error-box" th:if="${loginError}" th:text="${loginError}"></div>
+
+        <!-- Role Toggle -->
+        <div class="role-toggle">
+            <button class="role-btn active" id="adminBtn" type="button" onclick="setRole('admin')">🛡 Admin</button>
+            <button class="role-btn"        id="subBtn"   type="button" onclick="setRole('subscriber')">👤 Subscriber</button>
+        </div>
+
+        <form id="loginForm" action="/login" method="post">
+            <input type="hidden" name="role" id="roleInput" value="admin">
+
+            <!-- Admin note -->
+            <div id="adminNote">🛡 Admin access — no email lookup required.</div>
+
+            <!-- Email field (shown to subscriber, optional for admin) -->
+            <div id="emailGroup">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" name="email" placeholder="Enter your email address" autocomplete="username">
+            </div>
+
+            <label for="password">Password</label>
+            <input type="password" id="password" name="password" placeholder="Enter password" autocomplete="current-password">
+
+            <button type="submit" class="login-btn" id="loginBtn">Sign In →</button>
+        </form>
+
+        <p class="hint">No account yet? <a href="#">Contact your admin</a> to get set up.</p>
+    </div>
+
+</div>
+
+<script>
+    let currentRole = 'admin';
+
+    function setRole(role) {
+        currentRole = role;
+        document.getElementById('roleInput').value = role;
+        document.getElementById('adminBtn').classList.toggle('active', role === 'admin');
+        document.getElementById('subBtn').classList.toggle('active', role === 'subscriber');
+
+        const adminNote  = document.getElementById('adminNote');
+        const emailGroup = document.getElementById('emailGroup');
+        const emailInput = document.getElementById('email');
+
+        if (role === 'admin') {
+            adminNote.style.display  = 'block';
+            emailGroup.style.display = 'none';
+            emailInput.removeAttribute('required');
+        } else {
+            adminNote.style.display  = 'none';
+            emailGroup.style.display = 'block';
+            emailInput.setAttribute('required', 'required');
+        }
+    }
+
+    // Initialise on load — default is admin
+    setRole('admin');
+
+    // Pre-select subscriber if the server bounced back with an error
+    // (flash attribute implies the form was submitted as subscriber)
+    const hasError = /*[[${loginError != null}]]*/ false;
+    if (hasError) {
+        setRole('subscriber');
+    }
+</script>
+
+</body>
+</html>

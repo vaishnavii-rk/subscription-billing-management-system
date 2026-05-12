@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>SubscribeX — Payment History</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f4f6fb; color: #1e293b; min-height: 100vh; }
+
+        .sidebar {
+            position: fixed; left: 0; top: 0; bottom: 0; width: 220px;
+            background: linear-gradient(180deg, #12122a, #1a1a3a);
+            border-right: 1px solid rgba(255,255,255,0.05);
+            padding: 30px 20px; display: flex; flex-direction: column; gap: 6px;
+        }
+        .sidebar .brand { font-size: 20px; font-weight: 800; color: #7c6fef; margin-bottom: 30px; }
+        .sidebar .brand span { color: #a69af5; }
+        .nav-link {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; border-radius: 10px;
+            color: rgba(255,255,255,0.55); font-size: 14px; font-weight: 500;
+            text-decoration: none; transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active { background: rgba(124,111,239,0.18); color: #a69af5; }
+
+        .main { margin-left: 220px; padding: 36px; }
+        h1 { font-size: 24px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+        .subtitle { font-size: 14px; color: #64748b; margin-bottom: 30px; }
+
+        /* Summary row */
+        .summary-row { display: flex; gap: 16px; margin-bottom: 30px; }
+        .sum-card {
+            flex: 1; background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px; padding: 18px 20px;
+        }
+        .sum-card .label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 6px; }
+        .sum-card .val { font-size: 24px; font-weight: 700; color: #a69af5; }
+
+        /* Payments table */
+        .table-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+        .table-header { padding: 16px 20px; border-bottom: 1px solid #e2e8f0; font-size: 14px; font-weight: 600; color: #4a5568; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8faff; padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; }
+        td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(124,111,239,0.04); }
+
+        .badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+        .badge-success { background: rgba(46,204,113,0.2); color: #2ecc71; }
+        .badge-fail    { background: rgba(231,76,60,0.2); color: #e74c3c; }
+        .badge-upi     { background: rgba(52,152,219,0.15); color: #5dade2; }
+
+        .empty { padding: 40px; text-align: center; color: #94a3b8; }
+        .empty a { color: #7c6fef; text-decoration: none; }
+
+        /* Spending chart */
+        .chart-box {
+            background: #ffffff; border: 1px solid #e2e8f0;
+            border-radius: 16px; padding: 22px; margin-bottom: 24px;
+        }
+        .chart-box h3 { font-size: 14px; font-weight: 600; color: #4a5568; margin-bottom: 16px; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="brand">Subscribe<span>X</span></div>
+    <a class="nav-link" th:href="@{/subscriber/home(userId=${userId})}">🏠 Home</a>
+    <a class="nav-link" th:href="@{/subscriber/plans(userId=${userId})}">📋 Browse Plans</a>
+    <a class="nav-link active" th:href="@{/subscriber/payments(userId=${userId})}">💳 Payment History</a>
+    <a class="nav-link" href="/">🔓 Logout</a>
+</div>
+
+<div class="main">
+    <h1>💳 Payment History</h1>
+    <p class="subtitle" th:text="${user != null ? 'All payments for ' + user.name : 'Your complete payment history'}">Payment history</p>
+
+    <!-- Summary row -->
+    <div class="summary-row">
+        <div class="sum-card">
+            <div class="label">Total Paid</div>
+            <div class="val">₹<span th:text="${#numbers.formatDecimal(totalSpent, 1, 2)}">0.00</span></div>
+        </div>
+        <div class="sum-card">
+            <div class="label">Transactions</div>
+            <div class="val" th:text="${#lists.size(payments)}">0</div>
+        </div>
+        <div class="sum-card">
+            <div class="label">Latest Payment</div>
+            <div class="val" style="font-size:15px;"
+                 th:text="${not #lists.isEmpty(payments) ? payments[0].paymentDate : '—'}">—</div>
+        </div>
+    </div>
+
+    <!-- Payment table -->
+    <div class="table-box">
+        <div class="table-header">📄 All Transactions</div>
+        <table>
+            <thead>
+                <tr>
+                    <th>#</th>
+                    <th>Plan</th>
+                    <th>Amount</th>
+                    <th>Date</th>
+                    <th>Method</th>
+                    <th>Transaction ID</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="p : ${payments}">
+                    <td th:text="${p.paymentId}">-</td>
+                    <td th:text="${p.subscription != null and p.subscription.plan != null
+                                    ? p.subscription.plan.planName : '—'}">-</td>
+                    <td><strong>₹<span th:text="${#numbers.formatDecimal(p.amount,1,2)}">0</span></strong></td>
+                    <td th:text="${p.paymentDate}">-</td>
+                    <td>
+                        <span class="badge badge-upi"
+                              th:text="${p.paymentMethod != null ? p.paymentMethod : 'UPI'}">UPI</span>
+                    </td>
+                    <td th:text="${p.transactionId != null ? p.transactionId : '—'}">-</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${p.status == 'SUCCESS'} ? 'badge-success' : 'badge-fail'"
+                              th:text="${p.status}">SUCCESS</span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(payments)}">
+                    <td colspan="7" class="empty">
+                        No payments yet. <a th:href="@{/subscriber/plans(userId=${userId})}">Subscribe to a plan →</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+</body>
+</html>

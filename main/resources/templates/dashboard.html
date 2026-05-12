@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SubscribeX — Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #f4f6fb;
+            color: #1e293b;
+            min-height: 100vh;
+        }
+
+        /* ── Sidebar ─────────────────────────────────────────────────────── */
+        .sidebar {
+            position: fixed; left: 0; top: 0; bottom: 0;
+            width: 230px;
+            background: linear-gradient(180deg, #12122a, #1a1a3a);
+            border-right: 1px solid rgba(255,255,255,0.05);
+            padding: 30px 20px;
+            display: flex; flex-direction: column; gap: 6px;
+            z-index: 100;
+        }
+        .sidebar .brand { font-size: 22px; font-weight: 800; color: #7c6fef; margin-bottom: 30px; }
+        .sidebar .brand span { color: #a69af5; }
+        .nav-link {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; border-radius: 10px;
+            color: rgba(255,255,255,0.55); font-size: 14px; font-weight: 500;
+            text-decoration: none; transition: all 0.2s; cursor: pointer; border: none;
+            background: transparent; width: 100%; text-align: left;
+        }
+        .nav-link:hover, .nav-link.active {
+            background: rgba(124,111,239,0.18); color: #a69af5;
+        }
+
+        /* ── Main content ────────────────────────────────────────────────── */
+        .main { margin-left: 230px; padding: 30px; }
+
+        .topbar {
+            display: flex; align-items: center; justify-content: space-between;
+            margin-bottom: 30px;
+        }
+        .topbar h1 { font-size: 26px; font-weight: 700; color: #1e293b; }
+        .topbar .badge { background: rgba(124,111,239,0.12); color: #5a50c7; padding: 6px 14px; border-radius: 20px; font-size: 13px; }
+
+        /* ── Clickable Icon Cards ─────────────────────────────────────────── */
+        .cards-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 16px; margin-bottom: 30px;
+        }
+        .card {
+            padding: 22px 20px; border-radius: 16px;
+            background: linear-gradient(135deg, var(--c1), var(--c2));
+            box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+            transition: transform 0.25s, box-shadow 0.25s;
+            position: relative; overflow: hidden;
+            cursor: pointer; user-select: none; border: none;
+            color: white; width: 100%; text-align: left;
+        }
+        .card:hover { transform: translateY(-4px); box-shadow: 0 12px 32px rgba(0,0,0,0.45); }
+        .card.active-card { outline: 2px solid rgba(255,255,255,0.4); }
+        .card-icon {
+            font-size: 32px; opacity: 0.22;
+            position: absolute; right: 14px; top: 14px;
+        }
+        .card h4 { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; opacity: 0.75; margin-bottom: 8px; }
+        .card .value { font-size: 30px; font-weight: 800; color: white; }
+        .card .sub { font-size: 12px; opacity: 0.65; margin-top: 4px; }
+        .card .click-hint { font-size: 10px; opacity: 0.5; margin-top: 8px; letter-spacing: 0.4px; }
+
+        .c-purple { --c1:#7c6fef; --c2:#5a50c7; }
+        .c-green  { --c1:#2ecc71; --c2:#27a65a; }
+        .c-blue   { --c1:#3498db; --c2:#2171ac; }
+        .c-orange { --c1:#e67e22; --c2:#c26b11; }
+        .c-teal   { --c1:#1abc9c; --c2:#14967c; }
+        .c-red    { --c1:#e74c3c; --c2:#c03529; }
+        .c-pink   { --c1:#e84393; --c2:#bf2870; }
+        .c-indigo { --c1:#6640c8; --c2:#4a2c9e; }
+
+        /* ── Detail Panels (toggled by clicking card) ───────────────────── */
+        .detail-panel {
+            display: none;
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px;
+            margin-bottom: 24px;
+            overflow: hidden;
+            animation: slideDown 0.28s ease;
+        }
+        .detail-panel.visible { display: block; }
+        @keyframes slideDown {
+            from { opacity: 0; transform: translateY(-8px); }
+            to   { opacity: 1; transform: translateY(0); }
+        }
+        .panel-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 14px 20px;
+            border-bottom: 1px solid #e2e8f0;
+            font-size: 14px; font-weight: 600; color: #1e293b;
+        }
+        .panel-close {
+            cursor: pointer; font-size: 18px; color: #94a3b8;
+            transition: color 0.2s; background: none; border: none;
+        }
+        .panel-close:hover { color: #1e293b; }
+
+        /* ── Section titles ──────────────────────────────────────────────── */
+        .section-title {
+            font-size: 17px; font-weight: 700; color: #1e293b;
+            margin: 30px 0 16px; display: flex; align-items: center; gap: 8px;
+        }
+        .section-title::after {
+            content: ''; flex: 1; height: 1px;
+            background: #e2e8f0; margin-left: 8px;
+        }
+
+        /* ── Collapsible Bar Chart Section (toggled via card click) ──────── */
+        .charts-section {
+            display: none;
+            animation: slideDown 0.28s ease;
+            margin-bottom: 30px;
+        }
+        .charts-section.visible { display: block; }
+
+        /* ── Chart hero wrapper ──────────────────────────────────────────── */
+        .chart-hero {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 20px;
+            padding: 28px 32px 24px;
+            position: relative;
+            overflow: hidden;
+        }
+        .chart-hero::before {
+            content: '';
+            position: absolute; inset: 0;
+            background: radial-gradient(ellipse at 80% 0%, rgba(124,111,239,0.06) 0%, transparent 65%);
+            pointer-events: none;
+        }
+
+        .month-form {
+            background: #f8faff;
+            border: 1px solid #e2e8f0;
+            border-radius: 14px; padding: 18px 22px;
+            display: flex; align-items: center; gap: 20px;
+            margin: 16px 0 20px; flex-wrap: wrap;
+        }
+        .month-form label { font-size: 13px; color: #64748b; }
+        .month-form select, .month-form input {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px; color: #1e293b;
+            padding: 7px 12px; font-size: 13px;
+            font-family: 'Inter', sans-serif; outline: none;
+        }
+        .month-form button {
+            background: #7c6fef; border: none; border-radius: 8px;
+            color: white; padding: 8px 20px; font-size: 13px;
+            font-weight: 600; cursor: pointer; font-family: 'Inter', sans-serif;
+            transition: background 0.2s;
+        }
+        .month-form button:hover { background: #5a50c7; }
+
+        .chart-box {
+            background: #f8faff;
+            border: 1px solid #e2e8f0;
+            border-radius: 16px; padding: 22px;
+        }
+        .chart-box h3 { font-size: 14px; font-weight: 600; color: #4a5568; margin-bottom: 16px; }
+
+        /* ── Tables ──────────────────────────────────────────────────────── */
+        table { width: 100%; border-collapse: collapse; }
+        th {
+            background: #f8faff;
+            padding: 11px 16px; text-align: left;
+            font-size: 11px; font-weight: 600; text-transform: uppercase;
+            letter-spacing: 0.8px; color: #64748b;
+        }
+        td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(124,111,239,0.04); }
+
+        .badge-role { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+        .badge-admin    { background: rgba(231,76,60,0.2);  color: #e74c3c; }
+        .badge-sub      { background: rgba(46,204,113,0.2); color: #2ecc71; }
+        .badge-active   { background: rgba(46,204,113,0.2); color: #2ecc71; }
+        .badge-inactive { background: rgba(0,0,0,0.07); color: #94a3b8; }
+        .badge-success  { background: rgba(46,204,113,0.2); color: #2ecc71; }
+
+        /* ── Notifications ───────────────────────────────────────────────── */
+        .notif-list { padding: 16px 20px; }
+        .notif-item {
+            padding: 10px 14px; border-radius: 8px;
+            background: rgba(255,193,7,0.08); border-left: 3px solid #ffc107;
+            margin-bottom: 8px; font-size: 13px; color: #4a5568;
+        }
+        .no-notif { color: #94a3b8; font-size: 13px; text-align: center; padding: 20px; }
+
+        /* ── Notification panel shortcut ───────────────────────────────── */
+        .notif-panel .notif-list { padding: 12px 20px; }
+    </style>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<div class="sidebar">
+    <div class="brand">Subscribe<span>X</span></div>
+    <a class="nav-link active" href="/dashboard">📊 Dashboard</a>
+    <button class="nav-link" onclick="togglePanel('users-panel')">👥 Users</button>
+    <button class="nav-link" onclick="togglePanel('plans-panel')">📋 Plans</button>
+    <button class="nav-link" onclick="togglePanel('payments-panel')">💳 Payments</button>
+    <button class="nav-link" onclick="togglePanel('notif-panel')">🔔 Notifications</button>
+    <button class="nav-link" onclick="toggleCharts()">📈 Monthly Charts</button>
+    <a class="nav-link" href="/subscriber/home?userId=1">👤 Subscriber View</a>
+    <a class="nav-link" href="/">🔓 Logout</a>
+</div>
+
+<!-- ── Main ── -->
+<div class="main">
+
+    <div class="topbar">
+        <h1>📊 Admin Dashboard</h1>
+        <span class="badge">🛡 Admin Panel</span>
+    </div>
+
+    <!-- ── Summary Cards (click to reveal detail) ── -->
+    <div class="cards-grid">
+        <button class="card c-purple" onclick="togglePanel('users-panel')" id="card-users">
+            <span class="card-icon">👥</span>
+            <h4>Total Users</h4>
+            <div class="value" th:text="${totalUsers}">0</div>
+            <div class="sub">Registered accounts</div>
+            <div class="click-hint">▼ Click to view details</div>
+        </button>
+
+        <button class="card c-green" onclick="togglePanel('revenue-panel')" id="card-revenue">
+            <span class="card-icon">💰</span>
+            <h4>Total Revenue</h4>
+            <div class="value">₹<span th:text="${#numbers.formatDecimal(totalRevenue,1,2)}">0.00</span></div>
+            <div class="sub">All-time payments</div>
+            <div class="click-hint">▼ Click to view details</div>
+        </button>
+
+        <button class="card c-blue" onclick="togglePanel('payments-panel')" id="card-payments">
+            <span class="card-icon">💳</span>
+            <h4>Total Payments</h4>
+            <div class="value" th:text="${totalPayments}">0</div>
+            <div class="sub">Transactions processed</div>
+            <div class="click-hint">▼ Click to view details</div>
+        </button>
+
+        <button class="card c-orange" onclick="togglePanel('subs-panel')" id="card-subs">
+            <span class="card-icon">🔔</span>
+            <h4>Subscriptions</h4>
+            <div class="value" th:text="${totalSubscriptions}">0</div>
+            <div class="sub">Active &amp; past</div>
+            <div class="click-hint">▼ Click to view details</div>
+        </button>
+
+        <button class="card c-teal" onclick="togglePanel('plans-panel')" id="card-plans">
+            <span class="card-icon">📋</span>
+            <h4>Plans</h4>
+            <div class="value" th:text="${totalPlans}">0</div>
+            <div class="sub">Subscription plans</div>
+            <div class="click-hint">▼ Click to view details</div>
+        </button>
+
+        <div class="card c-red" style="cursor:default;">
+            <span class="card-icon">🗂</span>
+            <h4>Invoices</h4>
+            <div class="value" th:text="${totalInvoices}">0</div>
+            <div class="sub">Generated invoices</div>
+        </div>
+
+        <div class="card c-pink" style="cursor:default;">
+            <span class="card-icon">🎟</span>
+            <h4>Coupons</h4>
+            <div class="value" th:text="${totalCoupons}">0</div>
+            <div class="sub">Discount codes</div>
+        </div>
+
+        <!-- Monthly Comparison Chart Card -->
+        <button class="card c-indigo" onclick="toggleCharts()" id="card-charts">
+            <span class="card-icon">📊</span>
+            <h4>Monthly Charts</h4>
+            <div class="value" style="font-size:20px; margin-top:4px;">Bar Chart</div>
+            <div class="sub">Month vs Month analysis</div>
+            <div class="click-hint">▼ Click to view chart</div>
+        </button>
+    </div>
+
+    <!-- ══ DETAIL PANELS ══════════════════════════════════════════════════ -->
+
+    <!-- Users Panel -->
+    <div class="detail-panel" id="users-panel">
+        <div class="panel-header">
+            👥 All Users — Registered Accounts
+            <button class="panel-close" onclick="togglePanel('users-panel')">✕</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th><th>Name</th><th>Email</th><th>Phone</th>
+                    <th>Role</th><th>Joined</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="u : ${allUsers}">
+                    <td th:text="${u.id}">-</td>
+                    <td th:text="${u.name}">-</td>
+                    <td th:text="${u.email}">-</td>
+                    <td th:text="${u.phone != null ? u.phone : '—'}">-</td>
+                    <td>
+                        <span class="badge-role"
+                              th:classappend="${u.role == 'ADMIN'} ? 'badge-admin' : 'badge-sub'"
+                              th:text="${u.role != null ? u.role : 'SUBSCRIBER'}">SUB</span>
+                    </td>
+                    <td th:text="${u.createdAt != null ? u.createdAt : '—'}">-</td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(allUsers)}">
+                    <td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);padding:24px;">No users yet.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Revenue Panel -->
+    <div class="detail-panel" id="revenue-panel">
+        <div class="panel-header">
+            💰 Revenue Summary
+            <button class="panel-close" onclick="togglePanel('revenue-panel')">✕</button>
+        </div>
+        <div style="padding: 24px 28px; display: flex; gap: 32px; flex-wrap: wrap;">
+            <div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;">All-Time Revenue</div>
+                <div style="font-size:42px;font-weight:800;color:#2ecc71;">₹<span th:text="${#numbers.formatDecimal(totalRevenue,1,2)}">0.00</span></div>
+            </div>
+            <div>
+                <div style="font-size:12px;color:rgba(255,255,255,0.4);text-transform:uppercase;letter-spacing:0.8px;margin-bottom:6px;">Total Transactions</div>
+                <div style="font-size:42px;font-weight:800;color:#3498db;" th:text="${totalPayments}">0</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payments Panel -->
+    <div class="detail-panel" id="payments-panel">
+        <div class="panel-header">
+            💳 All Payments — Transaction History
+            <button class="panel-close" onclick="togglePanel('payments-panel')">✕</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th><th>Amount</th><th>Date</th><th>Method</th>
+                    <th>Transaction ID</th><th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="p : ${allPayments}">
+                    <td th:text="${p.paymentId}">-</td>
+                    <td>₹<span th:text="${#numbers.formatDecimal(p.amount,1,2)}">0</span></td>
+                    <td th:text="${p.paymentDate}">-</td>
+                    <td th:text="${p.paymentMethod != null ? p.paymentMethod : '—'}">-</td>
+                    <td th:text="${p.transactionId != null ? p.transactionId : '—'}">-</td>
+                    <td>
+                        <span class="badge-role badge-success" th:text="${p.status}">SUCCESS</span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(allPayments)}">
+                    <td colspan="6" style="text-align:center;color:rgba(255,255,255,0.3);padding:24px;">No payments yet.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Subscriptions Panel -->
+    <div class="detail-panel" id="subs-panel">
+        <div class="panel-header">
+            🔔 All Subscriptions
+            <button class="panel-close" onclick="togglePanel('subs-panel')">✕</button>
+        </div>
+        <div style="padding:24px 28px;">
+            <div style="font-size:42px;font-weight:800;color:#e67e22;" th:text="${totalSubscriptions}">0</div>
+            <div style="font-size:14px;color:rgba(255,255,255,0.45);margin-top:6px;">Total subscriptions (active &amp; past)</div>
+        </div>
+    </div>
+
+
+
+    <!-- Plans Panel -->
+    <div class="detail-panel" id="plans-panel">
+        <div class="panel-header">
+            📋 All Subscription Plans
+            <button class="panel-close" onclick="togglePanel('plans-panel')">✕</button>
+        </div>
+        <table>
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Plan Name</th>
+                    <th>Price</th>
+                    <th>Duration</th>
+                    <th>Description</th>
+                    <th>Features</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr th:each="p : ${allPlans}">
+                    <td th:text="${p.planId}">-</td>
+                    <td style="font-weight:600;color:white;" th:text="${p.planName}">-</td>
+                    <td style="color:#a69af5;font-weight:700;">₹<span th:text="${#numbers.formatDecimal(p.price,1,2)}">0.00</span></td>
+                    <td th:text="${p.duration + ' days'}">-</td>
+                    <td style="color:rgba(255,255,255,0.55);font-size:12px;" th:text="${p.description != null ? p.description : '—'}">-</td>
+                    <td style="color:rgba(255,255,255,0.45);font-size:11px;max-width:220px;" th:text="${p.features != null ? p.features : '—'}">-</td>
+                    <td>
+                        <span class="badge-role"
+                              th:classappend="${p.active != null and p.active} ? 'badge-active' : 'badge-inactive'"
+                              th:text="${p.active != null and p.active ? 'ACTIVE' : 'INACTIVE'}">ACTIVE</span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(allPlans)}">
+                    <td colspan="7" style="text-align:center;color:rgba(255,255,255,0.3);padding:24px;">No plans found.</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Notifications Panel -->
+    <div class="detail-panel notif-panel" id="notif-panel">
+        <div class="panel-header">
+            🔔 Notifications
+            <button class="panel-close" onclick="togglePanel('notif-panel')">✕</button>
+        </div>
+        <div class="notif-list">
+            <div th:each="n : ${notifications}" class="notif-item" th:text="${n.message}">Notification</div>
+            <div th:if="${#lists.isEmpty(notifications)}" class="no-notif">No notifications at this time.</div>
+        </div>
+    </div>
+
+    <!-- ══ BAR CHART SECTION ════════════════════════════════════════════ -->
+    <div class="charts-section" id="charts-section">
+
+        <div class="section-title">📊 Subscription Plan Analytics</div>
+
+        <div class="chart-hero">
+
+            <!-- Tab switcher -->
+            <div style="display:flex;gap:10px;margin-bottom:24px;flex-wrap:wrap;align-items:center;justify-content:space-between;">
+                <div style="display:flex;gap:8px;">
+                    <button id="tab-total" onclick="switchTab('total')"
+                        style="padding:8px 20px;border-radius:30px;border:none;font-family:'Inter',sans-serif;
+                               font-size:13px;font-weight:700;cursor:pointer;
+                               background:#7c6fef;color:white;transition:all 0.2s;">
+                        🗃 All-Time Total
+                    </button>
+                    <button id="tab-monthly" onclick="switchTab('monthly')"
+                        style="padding:8px 20px;border-radius:30px;border:1px solid rgba(255,255,255,0.15);
+                               font-family:'Inter',sans-serif;font-size:13px;font-weight:700;cursor:pointer;
+                               background:transparent;color:rgba(255,255,255,0.55);transition:all 0.2s;">
+                        📅 Monthly Comparison
+                    </button>
+                </div>
+                <span id="chart-subtitle"
+                      style="font-size:12px;color:rgba(255,255,255,0.38);font-style:italic;">
+                    Showing all-time totals from database
+                </span>
+            </div>
+
+            <!-- All-Time Chart pane -->
+            <div id="pane-total">
+                <canvas id="totalPlanChart" height="140"></canvas>
+            </div>
+
+            <!-- Monthly Comparison pane -->
+            <div id="pane-monthly" style="display:none;">
+
+                <!-- Month selector form -->
+                <form class="month-form" th:action="@{/dashboard}" method="get" style="margin-bottom:20px;">
+                    <div style="display:flex;flex-direction:column;gap:4px;">
+                        <label style="font-size:11px;text-transform:uppercase;letter-spacing:.6px;">Month A</label>
+                        <select name="month1" style="min-width:140px;">
+                            <option th:each="m : ${#numbers.sequence(1,12)}"
+                                    th:value="${m}"
+                                    th:text="${ {'January','February','March','April','May','June','July','August','September','October','November','December'}[m-1] }"
+                                    th:selected="${m == month1}">Month</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:4px;">
+                        <label style="font-size:11px;text-transform:uppercase;letter-spacing:.6px;">Month B</label>
+                        <select name="month2" style="min-width:140px;">
+                            <option th:each="m : ${#numbers.sequence(1,12)}"
+                                    th:value="${m}"
+                                    th:text="${ {'January','February','March','April','May','June','July','August','September','October','November','December'}[m-1] }"
+                                    th:selected="${m == month2}">Month</option>
+                        </select>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:4px;">
+                        <label style="font-size:11px;text-transform:uppercase;letter-spacing:.6px;">Year</label>
+                        <input type="number" name="year" th:value="${year}" min="2020" max="2030" style="width:90px;">
+                    </div>
+                    <div style="align-self:flex-end;">
+                        <button type="submit" onclick="document.getElementById('tab-monthly-flag').value='1'">🔄 Update Chart</button>
+                    </div>
+                    <input type="hidden" id="tab-monthly-flag" name="activeTab" value="monthly">
+                </form>
+
+                <canvas id="planComparisonChart" height="140"></canvas>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- ── Charts JS ── -->
+<script th:inline="javascript">
+/*<![CDATA[*/
+
+// Month comparison data from Thymeleaf
+var month1 = /*[[${month1}]]*/ 1;
+var month2 = /*[[${month2}]]*/ 3;
+var year   = /*[[${year}]]*/ 2025;
+
+var MONTH_NAMES = ['January','February','March','April','May','June',
+                   'July','August','September','October','November','December'];
+var month1Name = MONTH_NAMES[month1 - 1];
+var month2Name = MONTH_NAMES[month2 - 1];
+
+// ── ALL-TIME total per plan (GROUP BY planName from DB — already deduplicated) ─
+var totalPlanStats = /*[[${totalPlanStats}]]*/ [];
+// DB query already groups by planName so each plan appears exactly once
+var totalPlanNames = totalPlanStats.map(function(s) { return s.planName; });
+var totalCounts    = totalPlanStats.map(function(s) { return Number(s.count); });
+
+// ── Per-plan stats for both selected months (GROUP BY from DB) ───────────
+var m1PlanStats = /*[[${m1PlanStats}]]*/ [];
+var m2PlanStats = /*[[${m2PlanStats}]]*/ [];
+
+// Build maps from DB results (planName → count)
+var m1Map = {};
+m1PlanStats.forEach(function(s) { m1Map[s.planName] = Number(s.count); });
+var m2Map = {};
+m2PlanStats.forEach(function(s) { m2Map[s.planName] = Number(s.count); });
+
+// Use all-time plan names as the X-axis labels so all plans always appear
+// For months with no subscriptions a plan shows 0
+var planNames = totalPlanNames.length ? totalPlanNames : Object.keys(Object.assign({}, m1Map, m2Map));
+
+var m1Counts = planNames.map(function(n) { return m1Map[n] || 0; });
+var m2Counts = planNames.map(function(n) { return m2Map[n] || 0; });
+
+// (kept for backward compat)
+var planStats = /*[[${planStats}]]*/ [];
+
+// ── Panel toggle logic ────────────────────────────────────────────────────
+var openPanel = null;
+
+function togglePanel(id) {
+    var panel = document.getElementById(id);
+    if (!panel) return;
+
+    if (panel.classList.contains('visible')) {
+        panel.classList.remove('visible');
+        highlightCard(id, false);
+        openPanel = null;
+    } else {
+        // Close any currently open panel
+        if (openPanel && openPanel !== id) {
+            var prev = document.getElementById(openPanel);
+            if (prev) { prev.classList.remove('visible'); highlightCard(openPanel, false); }
+        }
+        panel.classList.add('visible');
+        highlightCard(id, true);
+        openPanel = id;
+        // Scroll to panel smoothly
+        setTimeout(() => panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+    }
+}
+
+function highlightCard(panelId, on) {
+    var map = {
+        'users-panel':    'card-users',
+        'revenue-panel':  'card-revenue',
+        'payments-panel': 'card-payments',
+        'subs-panel':     'card-subs',
+        'plans-panel':    'card-plans',
+        'notif-panel':    null
+    };
+    var cardId = map[panelId];
+    if (cardId) {
+        var card = document.getElementById(cardId);
+        if (card) card.classList.toggle('active-card', on);
+    }
+}
+
+// ── Shared chart color palette ────────────────────────────────────────────
+var COLORS = [
+    'rgba(52,152,219,1)',   // blue
+    'rgba(46,204,113,1)',   // green
+    'rgba(155,89,182,1)',   // purple
+    'rgba(241,196,15,1)',   // yellow
+    'rgba(230,126,34,1)',   // orange
+    'rgba(231,76,60,1)',    // red
+    'rgba(26,188,156,1)',   // teal
+    'rgba(232,67,147,1)'   // pink
+];
+
+var intTickCallback = function(value) { return Number.isInteger(value) ? value : ''; };
+
+// ── Render ALL-TIME total chart (default view) ────────────────────────────
+function renderTotalChart() {
+    Chart.register(ChartDataLabels);
+    var canvas = document.getElementById('totalPlanChart');
+    if (!canvas) return;
+
+    if (totalPlanNames.length === 0) {
+        canvas.style.display = 'none';
+        var msg = document.createElement('p');
+        msg.textContent = 'No subscription data found in database.';
+        msg.style.cssText = 'color:rgba(255,255,255,0.3);font-size:13px;text-align:center;padding:50px 0;';
+        canvas.parentElement.appendChild(msg);
+        return;
+    }
+
+    var solidColors = totalPlanNames.map(function(_, i) { return COLORS[i % COLORS.length]; });
+    var glowColors  = totalPlanNames.map(function(_, i) { return COLORS[i % COLORS.length].replace(',1)', ',0.75)'); });
+    var maxCount    = Math.max.apply(null, totalCounts.length ? totalCounts : [0]);
+
+    new Chart(canvas, {
+        type: 'bar',
+        data: {
+            labels: totalPlanNames,
+            datasets: [{
+                label: 'Total Subscriptions Sold (All Time)',
+                data: totalCounts,
+                backgroundColor: glowColors,
+                borderColor:     solidColors,
+                borderWidth: 2,
+                borderRadius: 10,
+                borderSkipped: false,
+                minBarLength: 6
+            }]
+        },
+        options: {
+            responsive: true,
+            animation: { duration: 900, easing: 'easeOutQuart' },
+            plugins: {
+                datalabels: {
+                    display: true,
+                    color: '#1e293b',
+                    font: { family: 'Inter', size: 13, weight: '700' },
+                    anchor: 'end',
+                    align: 'end',
+                    offset: 4,
+                    formatter: function(value) { return value; }
+                },
+                legend: {
+                    position: 'top',
+                    labels: {
+                        color: '#4a5568',
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        boxWidth: 13, padding: 20,
+                        usePointStyle: true, pointStyle: 'rectRounded'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(255,255,255,0.97)',
+                    titleColor: '#1e293b',
+                    bodyColor: '#64748b',
+                    padding: 12, cornerRadius: 10,
+                    callbacks: {
+                        label: function(ctx) {
+                            var n = ctx.parsed.y;
+                            return '  All-time: ' + n + ' subscription' + (n !== 1 ? 's' : '');
+                        }
+                    }
+                }
+            },
+            layout: { padding: { top: 30 } },
+            scales: {
+                x: {
+                    title: {
+                        display: true,
+                        text: 'Subscription Plans',
+                        color: '#94a3b8',
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        padding: { top: 10 }
+                    },
+                    ticks: { color: '#64748b', font: { family: 'Inter', size: 11 } },
+                    grid: { color: 'rgba(0,0,0,0.06)' }
+                },
+                y: {
+                    title: {
+                        display: true,
+                        text: 'Total Subscriptions Sold',
+                        color: '#94a3b8',
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        padding: { bottom: 10 }
+                    },
+                    beginAtZero: true,
+                    min: 0,
+                    suggestedMax: Math.max(2, maxCount + 1),
+                    ticks: {
+                        color: '#64748b',
+                        font: { family: 'Inter', size: 12 },
+                        stepSize: 1,
+                        precision: 0,
+                        callback: intTickCallback
+                    },
+                    grid: { color: 'rgba(0,0,0,0.07)' }
+                }
+            }
+        }
+    });
+}
+
+// ── Render Monthly Comparison chart ───────────────────────────────────────
+function renderCharts() {
+    Chart.register(ChartDataLabels);
+    var canvas = document.getElementById('planComparisonChart');
+    if (!canvas) return;
+
+    if (planNames.length === 0) {
+        canvas.style.display = 'none';
+        var msg = document.createElement('p');
+        msg.textContent = 'No subscription data found for the selected period.';
+        msg.style.cssText = 'color:rgba(255,255,255,0.3);font-size:13px;text-align:center;padding:50px 0;';
+        canvas.parentElement.appendChild(msg);
+        return;
+    }
+
+    var solidColors = planNames.map(function(_, i) { return COLORS[i % COLORS.length]; });
+    var softColors  = planNames.map(function(_, i) { return COLORS[i % COLORS.length].replace(',1)', ',0.4)'); });
+    var allVals     = m1Counts.concat(m2Counts);
+
+    new Chart(canvas, {
+        type: 'bar',
+        data: {
+            labels: planNames,
+            datasets: [
+                {
+                    label: month1Name + ' ' + year,
+                    data: m1Counts,
+                    backgroundColor: solidColors,
+                    borderColor:     solidColors,
+                    borderWidth: 0,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                    minBarLength: 5
+                },
+                {
+                    label: month2Name + ' ' + year,
+                    data: m2Counts,
+                    backgroundColor: softColors,
+                    borderColor:     solidColors,
+                    borderWidth: 2,
+                    borderRadius: 8,
+                    borderSkipped: false,
+                    minBarLength: 5
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            animation: { duration: 800, easing: 'easeOutQuart' },
+            plugins: {
+                datalabels: {
+                    display: true,
+                    color: '#1e293b',
+                    font: { family: 'Inter', size: 12, weight: '700' },
+                    anchor: 'end', align: 'end', offset: 4,
+                    formatter: function(value) { return value; }
+                },
+                legend: {
+                    position: 'top',
+                    labels: {
+                        color: '#4a5568',
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        boxWidth: 13, padding: 20,
+                        usePointStyle: true, pointStyle: 'rectRounded'
+                    }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(255,255,255,0.97)',
+                    titleColor: '#1e293b',
+                    bodyColor: '#64748b',
+                    padding: 12, cornerRadius: 10,
+                    callbacks: {
+                        label: function(ctx) {
+                            var n = ctx.parsed.y;
+                            return '  ' + ctx.dataset.label + ': ' + n + ' subscription' + (n !== 1 ? 's' : '');
+                        }
+                    }
+                }
+            },
+            layout: { padding: { top: 28 } },
+            scales: {
+                x: {
+                    title: {
+                        display: true, text: 'Subscription Plans',
+                        color: '#94a3b8',
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        padding: { top: 10 }
+                    },
+                    ticks: { color: '#64748b', font: { family: 'Inter', size: 11 } },
+                    grid: { color: 'rgba(0,0,0,0.06)' }
+                },
+                y: {
+                    title: {
+                        display: true, text: 'Number of Subscriptions Sold',
+                        color: '#94a3b8',
+                        font: { family: 'Inter', size: 12, weight: '600' },
+                        padding: { bottom: 10 }
+                    },
+                    beginAtZero: true, min: 0,
+                    suggestedMax: Math.max(2, Math.max.apply(null, allVals.length ? allVals : [0]) + 1),
+                    ticks: {
+                        color: '#64748b',
+                        font: { family: 'Inter', size: 12 },
+                        stepSize: 1, precision: 0,
+                        callback: intTickCallback
+                    },
+                    grid: { color: 'rgba(255,255,255,0.07)' }
+                }
+            }
+        }
+    });
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────
+var totalRendered   = false;
+var monthlyRendered = false;
+var activeTab       = 'total';
+
+function switchTab(tab) {
+    activeTab = tab;
+    var paneTotal   = document.getElementById('pane-total');
+    var paneMonthly = document.getElementById('pane-monthly');
+    var btnTotal    = document.getElementById('tab-total');
+    var btnMonthly  = document.getElementById('tab-monthly');
+    var subtitle    = document.getElementById('chart-subtitle');
+
+    if (tab === 'total') {
+        paneTotal.style.display   = '';
+        paneMonthly.style.display = 'none';
+        btnTotal.style.background   = '#7c6fef';
+        btnTotal.style.color        = 'white';
+        btnTotal.style.border       = 'none';
+        btnMonthly.style.background = 'transparent';
+        btnMonthly.style.color      = 'rgba(255,255,255,0.55)';
+        btnMonthly.style.border     = '1px solid rgba(255,255,255,0.15)';
+        subtitle.textContent = 'Showing all-time totals from database';
+        if (!totalRendered) { renderTotalChart(); totalRendered = true; }
+    } else {
+        paneTotal.style.display   = 'none';
+        paneMonthly.style.display = '';
+        btnMonthly.style.background = '#7c6fef';
+        btnMonthly.style.color      = 'white';
+        btnMonthly.style.border     = 'none';
+        btnTotal.style.background   = 'transparent';
+        btnTotal.style.color        = 'rgba(255,255,255,0.55)';
+        btnTotal.style.border       = '1px solid rgba(255,255,255,0.15)';
+        subtitle.textContent = month1Name + ' vs ' + month2Name + ' ' + year;
+        if (!monthlyRendered) { renderCharts(); monthlyRendered = true; }
+    }
+}
+
+// ── Chart section toggle ──────────────────────────────────────────────────
+var chartsRendered = false;
+
+function toggleCharts() {
+    var section = document.getElementById('charts-section');
+    var card    = document.getElementById('card-charts');
+    var visible = section.classList.toggle('visible');
+    card.classList.toggle('active-card', visible);
+
+    if (visible && !chartsRendered) {
+        // Always render all-time chart first (always shows real data)
+        renderTotalChart();
+        totalRendered  = true;
+        chartsRendered = true;
+    }
+    if (visible) {
+        setTimeout(function() { section.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }, 50);
+    }
+}
+
+/*]]>*/
+</script>
+
+</body>
+</html>

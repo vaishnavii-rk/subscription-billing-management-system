@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>SubscribeX — My Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: 'Inter', sans-serif; background: #f4f6fb; color: #1e293b; min-height: 100vh; }
+
+        .sidebar {
+            position: fixed; left: 0; top: 0; bottom: 0; width: 220px;
+            background: linear-gradient(180deg, #12122a, #1a1a3a);
+            border-right: 1px solid rgba(255,255,255,0.05);
+            padding: 30px 20px; display: flex; flex-direction: column; gap: 6px;
+        }
+        .sidebar .brand { font-size: 20px; font-weight: 800; color: #7c6fef; margin-bottom: 10px; }
+        .sidebar .brand span { color: #a69af5; }
+        .sidebar .user-pill {
+            background: rgba(124,111,239,0.15); border-radius: 10px;
+            padding: 10px 12px; margin-bottom: 20px;
+        }
+        .sidebar .user-pill .uname { font-size: 13px; font-weight: 600; color: white; }
+        .sidebar .user-pill .uemail { font-size: 11px; color: rgba(255,255,255,0.4); }
+
+        .nav-link {
+            display: flex; align-items: center; gap: 10px;
+            padding: 10px 14px; border-radius: 10px;
+            color: rgba(255,255,255,0.55); font-size: 14px; font-weight: 500;
+            text-decoration: none; transition: all 0.2s;
+        }
+        .nav-link:hover, .nav-link.active { background: rgba(124,111,239,0.18); color: #a69af5; }
+
+        .main { margin-left: 220px; padding: 36px; }
+
+        h1 { font-size: 24px; font-weight: 700; color: #1e293b; margin-bottom: 6px; }
+        .subtitle { font-size: 14px; color: #64748b; margin-bottom: 30px; }
+
+        /* Status cards */
+        .status-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
+        .stat-card {
+            background: #ffffff; border: 1px solid #e2e8f0;
+            border-radius: 16px; padding: 22px;
+        }
+        .stat-card .label { font-size: 12px; color: #64748b; text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+        .stat-card .val { font-size: 26px; font-weight: 700; color: #a69af5; }
+
+        /* Subscriptions table */
+        .section-title { font-size: 16px; font-weight: 700; color: #1e293b; margin: 24px 0 14px; }
+        .table-box { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 16px; overflow: hidden; }
+        table { width: 100%; border-collapse: collapse; }
+        th { background: #f8faff; padding: 11px 16px; text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.8px; color: #64748b; }
+        td { padding: 12px 16px; font-size: 13px; border-bottom: 1px solid #e2e8f0; color: #1e293b; }
+        tr:last-child td { border-bottom: none; }
+
+        .badge { padding: 3px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+        .badge-active  { background: rgba(46,204,113,0.2); color: #2ecc71; }
+        .badge-expired { background: rgba(231,76,60,0.2);  color: #e74c3c; }
+
+        .cta-btn {
+            display: inline-block; margin-top: 20px;
+            background: linear-gradient(135deg, #6c63ff, #4f46e5);
+            color: white; padding: 12px 28px; border-radius: 10px;
+            text-decoration: none; font-weight: 600; font-size: 14px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .cta-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(108,99,255,0.4); }
+        .empty { padding: 30px; text-align: center; color: #94a3b8; font-size: 14px; }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <div class="brand">Subscribe<span>X</span></div>
+    <div class="user-pill">
+        <div class="uname" th:text="${user != null ? user.name : 'Subscriber'}">User</div>
+        <div class="uemail" th:text="${user != null ? user.email : ''}">email</div>
+    </div>
+    <a class="nav-link active" th:href="@{/subscriber/home(userId=${userId})}">🏠 Home</a>
+    <a class="nav-link" th:href="@{/subscriber/plans(userId=${userId})}">📋 Browse Plans</a>
+    <a class="nav-link" th:href="@{/subscriber/payments(userId=${userId})}">💳 Payment History</a>
+    <a class="nav-link" href="/">🔓 Logout</a>
+</div>
+
+<div class="main">
+    <h1>Welcome back, <span th:text="${user != null ? user.name : 'Subscriber'}">User</span> 👋</h1>
+    <p class="subtitle">Here's an overview of your subscriptions</p>
+
+    <div class="status-grid">
+        <div class="stat-card">
+            <div class="label">Total Subscriptions</div>
+            <div class="val" th:text="${#lists.size(subscriptions)}">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Active Plans</div>
+            <div class="val" th:text="${activeCount}">0</div>
+        </div>
+        <div class="stat-card">
+            <div class="label">Account Role</div>
+            <div class="val" style="font-size:16px;" th:text="${user != null ? user.role : 'SUBSCRIBER'}">SUB</div>
+        </div>
+    </div>
+
+    <div class="section-title">📋 My Subscriptions</div>
+    <div class="table-box">
+        <table>
+            <thead>
+                <tr><th>ID</th><th>Plan</th><th>Start Date</th><th>End Date</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+                <tr th:each="s : ${subscriptions}">
+                    <td th:text="${s.subscriptionId}">-</td>
+                    <td th:text="${s.plan != null ? s.plan.planName : '—'}">-</td>
+                    <td th:text="${s.startDate}">-</td>
+                    <td th:text="${s.endDate}">-</td>
+                    <td>
+                        <span class="badge"
+                              th:classappend="${s.status == 'ACTIVE'} ? 'badge-active' : 'badge-expired'"
+                              th:text="${s.status}">ACTIVE</span>
+                    </td>
+                </tr>
+                <tr th:if="${#lists.isEmpty(subscriptions)}">
+                    <td colspan="5" class="empty">You have no subscriptions yet. <a th:href="@{/subscriber/plans(userId=${userId})}" style="color:#7c6fef;">Browse Plans →</a></td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <a class="cta-btn" th:href="@{/subscriber/plans(userId=${userId})}">➕ Subscribe to a New Plan</a>
+</div>
+
+</body>
+</html>
